@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>15-Min Jacked</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Jacked">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; background:#111; color:#eee; }
+    h1 { margin-top:20px; }
+    #status { font-size: 1.2em; margin: 15px; }
+    #exercise { font-size: 2em; margin: 20px 0; }
+    #timer { font-size: 4em; margin: 20px 0; }
+    button { padding: 15px 25px; font-size: 1.2em; margin: 10px; }
+  </style>
+  <script>
+    const exercises = ["Push-ups","Squats","Pull-ups / Rows","Dips","Plank","Burpees"];
+    let workoutPlan = [];
+    let currentStep = 0;
+    let interval;
+    let timer = 0;
+    let isWorkoutDay = true;
+
+    function checkDay(){
+      const last = localStorage.getItem("lastWorkout");
+      if(last){
+        const lastDate = new Date(last);
+        const now = new Date();
+        const diff = Math.floor((now - lastDate)/(1000*60*60*24));
+        if(diff === 0){ isWorkoutDay = false; }
+        else if(diff % 2 === 0){ isWorkoutDay = true; }
+        else{ isWorkoutDay = false; }
+      }
+      document.getElementById("status").innerText = isWorkoutDay ? "Workout Day" : "Rest Day";
+      document.getElementById("startBtn").disabled = !isWorkoutDay;
+    }
+
+    function buildPlan(){
+      workoutPlan = [];
+      for(let r=0;r<2;r++){
+        exercises.forEach(ex=>{
+          workoutPlan.push({name:ex,time:40,type:"work"});
+          workoutPlan.push({name:"Rest",time:20,type:"rest"});
+        });
+      }
+      workoutPlan.push({name:"Finisher: Plank/Burpees",time:180,type:"work"});
+    }
+
+    function startWorkout(){
+      if(!isWorkoutDay) return;
+      localStorage.setItem("lastWorkout", new Date().toISOString());
+      buildPlan();
+      currentStep = 0;
+      runStep();
+    }
+
+    function runStep(){
+      if(currentStep>=workoutPlan.length){
+        document.getElementById("exercise").innerText = "Done!";
+        document.getElementById("timer").innerText = "";
+        return;
+      }
+      const step = workoutPlan[currentStep];
+      document.getElementById("exercise").innerText = step.name;
+      timer = step.time;
+      document.getElementById("timer").innerText = timer;
+      clearInterval(interval);
+      interval = setInterval(()=>{
+        timer--;
+        document.getElementById("timer").innerText = timer;
+        if(timer<=3 && timer>0){ beep(); }
+        if(timer<=0){
+          clearInterval(interval);
+          currentStep++;
+          runStep();
+        }
+      },1000);
+    }
+
+    function beep(){
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.connect(ctx.destination);
+        osc.frequency.value = 800;
+        osc.start();
+        setTimeout(()=>{ osc.stop(); },150);
+      } catch(e) {}
+      if("vibrate" in navigator) navigator.vibrate(200);
+    }
+
+    window.onload = checkDay;
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js");
+    }
+  </script>
+</head>
+<body>
+  <h1>15-Min Jacked</h1>
+  <div id="status"></div>
+  <div id="exercise">Ready</div>
+  <div id="timer"></div>
+  <button id="startBtn" onclick="startWorkout()">Start Workout</button>
+</body>
+</html>
